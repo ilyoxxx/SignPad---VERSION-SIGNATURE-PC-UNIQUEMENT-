@@ -1,0 +1,3 @@
+@echo off
+echo Demarrage de SignPad...
+call npm start

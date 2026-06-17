@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SignPad</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --white: #ffffff;
+    --off-white: #f8f9fc;
+    --bg: #f2f4f8;
+    --border: #e4e7ef;
+    --border-light: #f0f2f8;
+    --text-primary: #0d0f1a;
+    --text-secondary: #5a607a;
+    --text-muted: #9097b0;
+    --accent: #4f6ef7;
+    --accent-hover: #3a58e8;
+    --accent-light: #eef1ff;
+    --accent-glow: rgba(79, 110, 247, 0.15);
+    --success: #22c55e;
+    --success-light: #f0fdf4;
+    --danger: #ef4444;
+    --danger-light: #fef2f2;
+    --warning: #f59e0b;
+    --radius: 16px;
+    --radius-sm: 10px;
+    --radius-lg: 24px;
+    --shadow-sm: 0 1px 3px rgba(13,15,26,0.06), 0 1px 2px rgba(13,15,26,0.04);
+    --shadow: 0 4px 16px rgba(13,15,26,0.08), 0 1px 4px rgba(13,15,26,0.04);
+    --shadow-lg: 0 12px 40px rgba(13,15,26,0.12), 0 2px 8px rgba(13,15,26,0.06);
+    --titlebar-height: 48px;
+  }
+
+  html, body {
+    height: 100%;
+    font-family: 'Inter', -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  /* ─── SPLASH ─── */
+  #splash {
+    position: fixed; inset: 0;
+    z-index: 5000;
+    background: linear-gradient(150deg, #161a30 0%, #1e2550 55%, #2b3aa0 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    cursor: pointer;
+    transition: opacity 0.5s ease, visibility 0.5s ease;
+  }
+  #splash.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+
+  .splash-mark { width: 110px; height: 110px; }
+  .splash-mark .ring {
+    fill: none; stroke: rgba(255,255,255,0.18); stroke-width: 2;
+  }
+  .splash-mark .sig-path {
+    fill: none; stroke: #ffffff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round;
+    stroke-dasharray: 130;
+    stroke-dashoffset: 130;
+    animation: drawSig 1.3s 0.15s cubic-bezier(.65,0,.35,1) forwards;
+  }
+  @keyframes drawSig { to { stroke-dashoffset: 0; } }
+
+  .splash-title {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 34px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: -0.5px;
+    opacity: 0;
+    transform: translateY(8px);
+    animation: fadeUp 0.6s 1.0s ease forwards;
+  }
+  .splash-sub {
+    font-size: 14px;
+    font-weight: 500;
+    color: rgba(255,255,255,0.65);
+    letter-spacing: 0.3px;
+    opacity: 0;
+    transform: translateY(8px);
+    animation: fadeUp 0.6s 1.35s ease forwards;
+  }
+  .splash-sub b { color: #fff; font-weight: 600; }
+  @keyframes fadeUp { to { opacity: 1; transform: translateY(0); } }
+
+  .splash-skip {
+    position: absolute; bottom: 26px; right: 30px;
+    font-size: 11.5px; color: rgba(255,255,255,0.4);
+    opacity: 0; animation: fadeUp 0.6s 1.7s ease forwards;
+  }
+
+  /* ─── TITLEBAR ─── */
+  .titlebar {
+    position: fixed; top: 0; left: 0; right: 0;
+    height: var(--titlebar-height);
+    background: var(--white);
+    border-bottom: 1px solid var(--border-light);
+    display: flex; align-items: center; padding: 0 20px;
+    -webkit-app-region: drag; z-index: 100; gap: 12px;
+  }
+  .titlebar-logo { display: flex; align-items: center; gap: 10px; -webkit-app-region: no-drag; }
+  .titlebar-logo svg { flex-shrink: 0; }
+  .titlebar-name { font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 600; letter-spacing: -0.3px; }
+  .titlebar-spacer { flex: 1; }
+  .titlebar-controls { display: flex; gap: 6px; -webkit-app-region: no-drag; }
+  .titlebar-btn {
+    width: 32px; height: 32px; border: none; background: transparent; border-radius: 8px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    color: var(--text-muted); transition: background 0.15s, color 0.15s;
+  }
+  .titlebar-btn:hover { background: var(--bg); color: var(--text-secondary); }
+  .titlebar-btn.close:hover { background: #fee2e2; color: #dc2626; }
+
+  /* ─── LAYOUT ─── */
+  .app { padding-top: var(--titlebar-height); height: 100%; display: flex; overflow: hidden; }
+
+  .sidebar {
+    width: 264px; flex-shrink: 0; background: var(--white);
+    border-right: 1px solid var(--border-light);
+    display: flex; flex-direction: column; padding: 28px 18px; gap: 6px; overflow-y: auto;
+  }
+  .sidebar-section-label {
+    font-size: 10px; font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase;
+    color: var(--text-muted); padding: 0 8px; margin-top: 16px; margin-bottom: 4px;
+  }
+  .sidebar-section-label:first-child { margin-top: 0; }
+
+  .nav-btn {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm);
+    border: none; background: transparent; cursor: pointer; font-family: 'Inter', sans-serif;
+    font-size: 13.5px; font-weight: 500; color: var(--text-secondary); transition: all 0.15s;
+    text-align: left; width: 100%;
+  }
+  .nav-btn:hover { background: var(--off-white); color: var(--text-primary); }
+  .nav-btn.active { background: var(--accent-light); color: var(--accent); }
+  .nav-btn .icon {
+    width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    background: var(--bg); flex-shrink: 0; transition: background 0.15s;
+  }
+  .nav-btn.active .icon { background: rgba(79,110,247,0.15); }
+  .nav-btn:hover .icon { background: var(--border-light); }
+
+  .status-pill {
+    margin-left: auto; font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 100px;
+    background: var(--success-light); color: var(--success);
+  }
+  .status-pill.waiting { background: #fef9ee; color: var(--warning); }
+
+  .sidebar-footer { margin-top: auto; padding-top: 20px; border-top: 1px solid var(--border-light); }
+  .version-badge { font-size: 11px; color: var(--text-muted); text-align: center; }
+
+  .content { flex: 1; overflow-y: auto; padding: 32px; display: flex; flex-direction: column; gap: 24px; }
+  .page { display: none; }
+  .page.active { display: flex; flex-direction: column; gap: 24px; }
+
+  .page-header { display: flex; align-items: flex-start; gap: 16px; }
+  .page-header-icon {
+    width: 48px; height: 48px; border-radius: 14px; background: var(--accent-light);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .page-title { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+  .page-subtitle { font-size: 14px; color: var(--text-secondary); margin-top: 3px; }
+
+  .card {
+    background: var(--white); border-radius: var(--radius-lg); border: 1px solid var(--border-light);
+    padding: 28px; box-shadow: var(--shadow-sm);
+  }
+  .card-title { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .card-subtitle { font-size: 13px; color: var(--text-secondary); margin-bottom: 20px; }
+
+  /* ─── BUTTONS ─── */
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: var(--radius-sm);
+    border: none; font-family: 'Inter', sans-serif; font-size: 13.5px; font-weight: 600; cursor: pointer;
+    transition: all 0.15s; white-space: nowrap;
+  }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(79,110,247,0.35); }
+  .btn-primary:active:not(:disabled) { transform: translateY(0); }
+  .btn-secondary { background: var(--off-white); color: var(--text-primary); border: 1px solid var(--border); }
+  .btn-secondary:hover:not(:disabled) { background: var(--border-light); }
+  .btn-ghost { background: transparent; color: var(--text-secondary); }
+  .btn-ghost:hover:not(:disabled) { background: var(--bg); color: var(--text-primary); }
+  .btn-success { background: var(--success); color: white; }
+  .btn-success:hover:not(:disabled) { background: #16a34a; transform: translateY(-1px); }
+  .btn-danger-ghost { background: transparent; color: var(--danger); }
+  .btn-danger-ghost:hover { background: var(--danger-light); }
+  .btn-lg { padding: 13px 24px; font-size: 14.5px; border-radius: var(--radius); }
+  .btn-sm { padding: 7px 12px; font-size: 12px; border-radius: 8px; }
+
+  /* ─── SIGNATURE PAD ─── */
+  .pad-toolbar {
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+    padding: 14px 16px; background: var(--off-white); border-radius: var(--radius-sm); margin-bottom: 16px;
+  }
+  .tool-group { display: flex; align-items: center; gap: 8px; }
+  .tool-label { font-size: 11.5px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px; margin-right: 2px; }
+  .swatch {
+    width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; transition: transform 0.12s;
+  }
+  .swatch:hover { transform: scale(1.1); }
+  .swatch.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
+  .width-btn {
+    width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border); background: white;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.12s;
+  }
+  .width-btn .dot { background: var(--text-primary); border-radius: 50%; }
+  .width-btn.active { border-color: var(--accent); background: var(--accent-light); }
+  .bg-toggle { display: flex; gap: 4px; background: white; border: 1px solid var(--border); border-radius: 8px; padding: 3px; }
+  .bg-toggle button {
+    border: none; background: transparent; padding: 5px 11px; font-size: 12px; font-weight: 600;
+    border-radius: 6px; cursor: pointer; color: var(--text-secondary);
+  }
+  .bg-toggle button.active { background: var(--accent); color: white; }
+  .toolbar-spacer { flex: 1; }
+
+  .pad-wrapper {
+    position: relative;
+    border-radius: var(--radius);
+    border: 2px dashed var(--border);
+    overflow: hidden;
+    height: 280px;
+    background-image:
+      linear-gradient(45deg, #eef0f6 25%, transparent 25%), linear-gradient(-45deg, #eef0f6 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #eef0f6 75%), linear-gradient(-45deg, transparent 75%, #eef0f6 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    background-color: #fafbfd;
+    transition: border-color 0.2s;
+  }
+  .pad-wrapper.bg-blanc { background-image: none; background-color: #ffffff; }
+  .pad-wrapper.has-strokes { border-style: solid; border-color: var(--border-light); }
+  #sigCanvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+
+  .pad-placeholder {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 8px; color: var(--text-muted); pointer-events: none;
+  }
+  .pad-placeholder p { font-size: 13px; }
+
+  .pad-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+
+  /* ─── CONFIRMED STATE ─── */
+  .confirmed-banner {
+    display: none; align-items: center; gap: 12px; padding: 14px 18px; border-radius: var(--radius-sm);
+    background: var(--success-light); color: #15803d; font-size: 13.5px; font-weight: 600; margin-top: 16px;
+  }
+  .confirmed-banner.show { display: flex; animation: popIn 0.35s ease; }
+  @keyframes popIn { from { transform: scale(0.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .check-circle {
+    width: 26px; height: 26px; border-radius: 50%; background: var(--success); display: flex; align-items: center;
+    justify-content: center; flex-shrink: 0;
+  }
+
+  .export-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+
+  /* ─── MODAL ─── */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(13,15,26,0.45); z-index: 900; display: none;
+    align-items: center; justify-content: center; padding: 30px;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal-box {
+    background: white; border-radius: var(--radius-lg); padding: 28px; width: 420px; max-width: 100%;
+    box-shadow: var(--shadow-lg); animation: popIn 0.25s ease;
+  }
+  .modal-title { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+  .modal-text { font-size: 13.5px; color: var(--text-secondary); margin-bottom: 18px; line-height: 1.5; }
+  .modal-preview {
+    border-radius: var(--radius-sm); border: 1px solid var(--border-light); background:
+      repeating-conic-gradient(#f3f4f8 0% 25%, white 0% 50%) 50% / 16px 16px;
+    height: 140px; display: flex; align-items: center; justify-content: center; margin-bottom: 20px; overflow: hidden;
+  }
+  .modal-preview img { max-width: 90%; max-height: 90%; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+  /* ─── HISTORY ─── */
+  .history-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+  .history-item {
+    background: var(--off-white); border-radius: var(--radius); border: 1px solid var(--border-light);
+    overflow: hidden; transition: all 0.15s;
+  }
+  .history-item:hover { box-shadow: var(--shadow); }
+  .history-thumb {
+    height: 100px; background:
+      repeating-conic-gradient(#eef0f6 0% 25%, white 0% 50%) 50% / 16px 16px;
+    display: flex; align-items: center; justify-content: center; padding: 8px;
+  }
+  .history-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .history-meta { padding: 10px 12px 6px; font-size: 11px; color: var(--text-secondary); border-top: 1px solid var(--border-light); }
+  .history-actions { display: flex; gap: 4px; padding: 0 8px 10px; }
+  .icon-btn {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 6px 4px;
+    border-radius: 7px; border: none; background: white; color: var(--text-secondary); font-size: 10.5px;
+    font-weight: 600; cursor: pointer; border: 1px solid var(--border-light); transition: all 0.12s;
+  }
+  .icon-btn:hover { background: var(--accent-light); color: var(--accent); border-color: var(--accent-light); }
+  .icon-btn.danger:hover { background: var(--danger-light); color: var(--danger); border-color: var(--danger-light); }
+
+  .empty-state {
+    display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 48px; color: var(--text-muted);
+  }
+  .empty-state p { font-size: 13px; }
+
+  /* ─── SETTINGS ─── */
+  .setting-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 0;
+    border-bottom: 1px solid var(--border-light);
+  }
+  .setting-row:last-child { border-bottom: none; }
+  .setting-label { font-size: 13.5px; font-weight: 600; }
+  .setting-desc { font-size: 12px; color: var(--text-secondary); margin-top: 2px; max-width: 420px; line-height: 1.5; }
+
+  .switch { position: relative; width: 46px; height: 26px; flex-shrink: 0; }
+  .switch input { display: none; }
+  .switch-track {
+    position: absolute; inset: 0; background: var(--border); border-radius: 100px; cursor: pointer; transition: background 0.2s;
+  }
+  .switch-track::after {
+    content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; background: white;
+    border-radius: 50%; transition: transform 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+  .switch input:checked + .switch-track { background: var(--accent); }
+  .switch input:checked + .switch-track::after { transform: translateX(20px); }
+
+  .folder-path {
+    font-family: 'SF Mono', 'Fira Code', monospace; font-size: 11.5px; background: var(--bg); color: var(--text-secondary);
+    padding: 8px 12px; border-radius: 8px; word-break: break-all; margin-top: 8px;
+  }
+
+  /* ─── TOAST ─── */
+  .toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 1000; display: flex; flex-direction: column; gap: 8px; }
+  .toast {
+    background: var(--text-primary); color: white; padding: 12px 18px; border-radius: var(--radius-sm);
+    font-size: 13px; font-weight: 500; box-shadow: var(--shadow-lg); display: flex; align-items: center; gap: 8px;
+    animation: slideIn 0.25s ease-out;
+  }
+  .toast.success { background: #166534; }
+  .toast.error { background: #991b1b; }
+  @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  .divider { height: 1px; background: var(--border-light); margin: 4px 0; }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+  /* ─── RESPONSIVE / PETITS ÉCRANS ─── */
+  @media (max-width: 760px) {
+    .sidebar { width: 84px; padding: 18px 10px; align-items: center; }
+    .sidebar .sidebar-section-label, .sidebar-footer, .nav-btn span:not(.icon):not(.status-pill) { display: none; }
+    .nav-btn { justify-content: center; padding: 10px; }
+    .content { padding: 18px; }
+    .pad-wrapper { height: 200px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ─── SPLASH ─── -->
+<div id="splash">
+  <svg class="splash-mark" viewBox="0 0 100 100">
+    <circle class="ring" cx="50" cy="50" r="46"/>
+    <path class="sig-path" d="M22 64 C22 64 30 40 40 32 C46 27 51 26 53 30 C55 34 54 41 50 47 C46 53 40 56 40 56 C40 56 49 53 58 49 C67 45 78 41 78 41" />
+  </svg>
+  <div class="splash-title">SignPad</div>
+  <div class="splash-sub">Par <b>Ilyes</b></div>
+  <div class="splash-skip">cliquez pour continuer</div>
+</div>
+
+<!-- ─── TITLEBAR ─── -->
+<div class="titlebar">
+  <div class="titlebar-logo">
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+      <rect width="28" height="28" rx="8" fill="#4f6ef7"/>
+      <path d="M7 20 C7 20 9 14 12 11 C13.5 9.5 15 9 16 10 C17 11 17 13 16 15 C15 17 13 18 13 18 C13 18 15 17 17 16 C19 15 21 14 21 14" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </svg>
+    <span class="titlebar-name">SignPad</span>
+  </div>
+  <div class="titlebar-spacer"></div>
+  <div class="titlebar-controls">
+    <button class="titlebar-btn" onclick="window.signpad.windowMinimize()" title="Réduire">
+      <svg width="12" height="2" fill="none"><path d="M1 1h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </button>
+    <button class="titlebar-btn" onclick="window.signpad.windowMaximize()" title="Agrandir">
+      <svg width="12" height="12" fill="none"><rect x="1" y="1" width="10" height="10" rx="2" stroke="currentColor" stroke-width="1.5"/></svg>
+    </button>
+    <button class="titlebar-btn close" onclick="window.signpad.windowClose()" title="Fermer">
+      <svg width="12" height="12" fill="none"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</div>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-section-label">Navigation</div>
+
+    <button class="nav-btn active" id="nav-sign" onclick="showPage('sign')">
+      <span class="icon">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" stroke="#4f6ef7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span>Signer</span>
+    </button>
+
+    <button class="nav-btn" id="nav-history" onclick="showPage('history')">
+      <span class="icon">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" stroke="#5a607a" stroke-width="2"/><path d="M3 9h18" stroke="#5a607a" stroke-width="2"/><path d="M9 21V9" stroke="#5a607a" stroke-width="2"/></svg>
+      </span>
+      <span>Historique</span>
+      <span class="status-pill waiting" id="history-count">0</span>
+    </button>
+
+    <button class="nav-btn" id="nav-settings" onclick="showPage('settings')">
+      <span class="icon">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" stroke="#5a607a" stroke-width="2"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 005 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 005 8.6a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.6c.6 0 1.13-.36 1.51-1V3.5a2 2 0 114 0v.1c0 .6.36 1.13 1 1.51.6.27 1.31.17 1.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06c-.5.5-.6 1.21-.33 1.82.27.6.9 1 1.51 1H21a2 2 0 110 4h-.09c-.6 0-1.24.4-1.51 1z" stroke="#5a607a" stroke-width="1.6"/></svg>
+      </span>
+      <span>Réglages</span>
+    </button>
+
+    <div class="divider"></div>
+    <div class="sidebar-section-label">À propos</div>
+    <div style="padding: 12px; background: var(--off-white); border-radius: var(--radius-sm); font-size: 12px; color: var(--text-secondary); line-height: 1.6;">
+      <strong style="color: var(--text-primary);">100% local</strong><br>
+      Aucune connexion internet, aucun serveur. Tout reste sur votre ordinateur, dans le dossier Historique.
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="version-badge" id="version-badge">SignPad</div>
+    </div>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- PAGE: SIGNER -->
+    <div class="page active" id="page-sign">
+      <div class="page-header">
+        <div class="page-header-icon">
+          <svg width="24" height="24" fill="none" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" stroke="#4f6ef7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div>
+          <div class="page-title">Signer</div>
+          <div class="page-subtitle">Dessinez votre signature directement ici, puis confirmez</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Zone de signature</div>
+        <div class="card-subtitle">Utilisez la souris, le pavé tactile ou un écran tactile</div>
+
+        <div class="pad-toolbar">
+          <div class="tool-group">
+            <span class="tool-label">Encre</span>
+            <button class="swatch active" data-color="#0d0f1a" style="background:#0d0f1a;" onclick="setColor('#0d0f1a', this)" title="Noir"></button>
+            <button class="swatch" data-color="#1d3fd6" style="background:#1d3fd6;" onclick="setColor('#1d3fd6', this)" title="Bleu"></button>
+          </div>
+          <div class="tool-group">
+            <span class="tool-label">Épaisseur</span>
+            <button class="width-btn active" data-w="1.6" onclick="setWidth(1.6, this)"><span class="dot" style="width:4px;height:4px;"></span></button>
+            <button class="width-btn" data-w="2.6" onclick="setWidth(2.6, this)"><span class="dot" style="width:6px;height:6px;"></span></button>
+            <button class="width-btn" data-w="4" onclick="setWidth(4, this)"><span class="dot" style="width:9px;height:9px;"></span></button>
+          </div>
+          <div class="tool-group">
+            <span class="tool-label">Fond</span>
+            <div class="bg-toggle">
+              <button id="bg-transparent" onclick="setBg('transparent')">Transparent</button>
+              <button id="bg-blanc" onclick="setBg('blanc')">Blanc</button>
+            </div>
+          </div>
+          <div class="toolbar-spacer"></div>
+          <button class="btn btn-ghost btn-sm" onclick="undoStroke()" title="Annuler le dernier trait">
+            <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><path d="M3 12a9 9 0 101.2-4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M3 3v4.5h4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Annuler
+          </button>
+          <button class="btn btn-ghost btn-sm" onclick="clearPad()" title="Tout effacer">
+            <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Effacer
+          </button>
+        </div>
+
+        <div class="pad-wrapper" id="pad-wrapper">
+          <canvas id="sigCanvas"></canvas>
+          <div class="pad-placeholder" id="pad-placeholder">
+            <svg width="36" height="36" fill="none" viewBox="0 0 24 24" stroke="#9097b0" stroke-width="1.5"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <p>Signez ici avec votre souris ou votre doigt</p>
+          </div>
+        </div>
+
+        <div class="pad-actions">
+          <button class="btn btn-primary btn-lg" id="btn-validate" onclick="openConfirmModal()" disabled>
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Valider la signature
+          </button>
+        </div>
+
+        <div class="confirmed-banner" id="confirmed-banner">
+          <div class="check-circle">
+            <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div>
+            Signature confirmée et enregistrée dans l'historique.
+          </div>
+        </div>
+
+        <div class="export-row" id="export-row" style="display:none;">
+          <button class="btn btn-success" onclick="exportCurrent('png')">
+            <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            PNG
+          </button>
+          <button class="btn btn-secondary" onclick="exportCurrent('pdf')">PDF</button>
+          <button class="btn btn-secondary" onclick="exportCurrent('docx')">Word</button>
+          <button class="btn btn-ghost" onclick="newSignature()">Nouvelle signature</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAGE: HISTORIQUE -->
+    <div class="page" id="page-history">
+      <div class="page-header">
+        <div class="page-header-icon" style="background:#f0fdf4;">
+          <svg width="24" height="24" fill="none" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" stroke="#22c55e" stroke-width="2"/><path d="M3 9h18M9 21V9" stroke="#22c55e" stroke-width="2"/></svg>
+        </div>
+        <div>
+          <div class="page-title">Historique des signatures</div>
+          <div class="page-subtitle">Enregistrées automatiquement et localement sur cet ordinateur</div>
+        </div>
+        <div style="margin-left:auto;">
+          <button class="btn btn-secondary btn-sm" onclick="openFolder()">
+            <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Ouvrir le dossier
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div id="history-empty" class="empty-state">
+          <svg width="48" height="48" fill="none" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" stroke="#9097b0" stroke-width="1.5"/><path d="M3 9h18M9 21V9" stroke="#9097b0" stroke-width="1.5"/></svg>
+          <p>Aucune signature enregistrée pour l'instant</p>
+        </div>
+        <div class="history-grid" id="history-grid" style="display:none;"></div>
+      </div>
+    </div>
+
+    <!-- PAGE: RÉGLAGES -->
+    <div class="page" id="page-settings">
+      <div class="page-header">
+        <div class="page-header-icon" style="background:#fef9ee;">
+          <svg width="24" height="24" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" stroke="#f59e0b" stroke-width="2"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 005 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 005 8.6a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.6c.6 0 1.13-.36 1.51-1V3.5a2 2 0 114 0v.1c0 .6.36 1.13 1 1.51.6.27 1.31.17 1.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06c-.5.5-.6 1.21-.33 1.82.27.6.9 1 1.51 1H21a2 2 0 110 4h-.09c-.6 0-1.24.4-1.51 1z" stroke="#f59e0b" stroke-width="1.6"/></svg>
+        </div>
+        <div>
+          <div class="page-title">Réglages</div>
+          <div class="page-subtitle">Personnalisez le comportement de la signature</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Capture des tracés</div>
+        <div class="card-subtitle">Comportement pendant la signature</div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Mode strict</div>
+            <div class="setting-desc">Si activé (Oui), seuls les tracés réellement dessinés par vous sont conservés : les clics ou tapotements accidentels, sans mouvement, sont automatiquement ignorés. Si désactivé (Non), chaque point posé sur la zone est conservé tel quel.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="setting-strict" onchange="onStrictChange(this.checked)">
+            <span class="switch-track"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Fond par défaut</div>
+        <div class="card-subtitle">Appliqué à chaque nouvelle signature (modifiable à tout moment depuis l'écran Signer)</div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Transparent par défaut</div>
+            <div class="setting-desc">Si activé (Oui), une nouvelle signature démarre avec un fond transparent, idéal pour l'insérer dans un document. Si désactivé (Non), elle démarre avec un fond blanc.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="setting-transparent" onchange="onTransparentChange(this.checked)">
+            <span class="switch-track"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Stockage local</div>
+        <div class="card-subtitle">Toutes vos signatures sont enregistrées automatiquement, sans connexion internet</div>
+        <div class="folder-path" id="folder-path-display">Documents\SignPad\Historique</div>
+        <div style="margin-top:14px;">
+          <button class="btn btn-secondary" onclick="openFolder()">
+            <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Ouvrir le dossier Historique
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- MODAL DE CONFIRMATION -->
+<div class="modal-overlay" id="confirm-modal">
+  <div class="modal-box">
+    <div class="modal-title">Confirmer cette signature ?</div>
+    <div class="modal-text">Vérifiez l'aperçu ci-dessous. Une fois confirmée, elle sera enregistrée automatiquement dans l'historique.</div>
+    <div class="modal-preview"><img id="modal-preview-img" alt="Aperçu signature"/></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeConfirmModal()">Modifier</button>
+      <button class="btn btn-success" onclick="confirmSignature()">
+        <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Confirmer la signature
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+  // ── ÉTAT GLOBAL ──
+  let settings = { strictMode: true, backgroundMode: 'transparent' };
+  let history_ = [];
+  let currentBg = 'transparent';
+  let penColor = '#0d0f1a';
+  let penWidth = 1.6;
+  let strokes = []; // [{points:[{x,y}], color, width}]
+  let liveStroke = null;
+  let confirmedDataUrl = null;
+
+  const canvas = document.getElementById('sigCanvas');
+  const ctx = canvas.getContext('2d');
+  const padWrapper = document.getElementById('pad-wrapper');
+
+  // ── SPLASH ──
+  function dismissSplash() {
+    const splash = document.getElementById('splash');
+    if (!splash) return;
+    splash.classList.add('hide');
+    setTimeout(() => splash.remove(), 600);
+  }
+  document.getElementById('splash').addEventListener('click', dismissSplash);
+  setTimeout(dismissSplash, 2500);
+
+  // ── NAVIGATION ──
+  function showPage(name) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(`page-${name}`).classList.add('active');
+    document.getElementById(`nav-${name}`).classList.add('active');
+    if (name === 'history') renderHistory();
+  }
+
+  // ── CANVAS SETUP / RESIZE ──
+  function resizeCanvas() {
+    const rect = padWrapper.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    canvas.style.width = rect.width + 'px';
+    canvas.style.height = rect.height + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    redrawAll();
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  function redrawAll() {
+    const rect = padWrapper.getBoundingClientRect();
+    ctx.clearRect(0, 0, rect.width, rect.height);
+    if (currentBg === 'blanc') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, rect.width, rect.height);
+    }
+    strokes.forEach(s => drawStroke(s));
+    if (liveStroke) drawStroke(liveStroke);
+    updatePlaceholderAndButtons();
+  }
+
+  function drawStroke(stroke) {
+    const pts = stroke.points;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = stroke.color;
+    ctx.fillStyle = stroke.color;
+    ctx.lineWidth = stroke.width;
+    if (pts.length < 2) {
+      const p = pts[0];
+      if (p) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, stroke.width / 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      return;
+    }
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+  }
+
+  function pathLength(pts) {
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) {
+      len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    }
+    return len;
+  }
+
+  // ── DESSIN (pointer events : souris, doigt, stylet) ──
+  let drawing = false;
+
+  function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    drawing = true;
+    const pos = getPos(e);
+    liveStroke = { points: [pos], color: penColor, width: penWidth };
+    redrawAll();
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drawing || !liveStroke) return;
+    const pos = getPos(e);
+    liveStroke.points.push(pos);
+    redrawAll();
+  });
+
+  function endStroke() {
+    if (!drawing) return;
+    drawing = false;
+    if (liveStroke) {
+      const len = pathLength(liveStroke.points);
+      const tooSmall = liveStroke.points.length <= 1 || len < 3;
+      if (!(settings.strictMode && tooSmall)) {
+        strokes.push(liveStroke);
+      }
+      liveStroke = null;
+    }
+    redrawAll();
+  }
+  canvas.addEventListener('pointerup', endStroke);
+  canvas.addEventListener('pointercancel', endStroke);
+  canvas.addEventListener('pointerleave', () => { if (drawing) endStroke(); });
+
+  function updatePlaceholderAndButtons() {
+    const empty = strokes.length === 0;
+    document.getElementById('pad-placeholder').style.display = empty ? 'flex' : 'none';
+    document.getElementById('btn-validate').disabled = empty;
+    padWrapper.classList.toggle('has-strokes', !empty);
+  }
+
+  // ── OUTILS ──
+  function setColor(color, btn) {
+    penColor = color;
+    document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  function setWidth(w, btn) {
+    penWidth = w;
+    document.querySelectorAll('.width-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  function setBg(mode) {
+    currentBg = mode;
+    padWrapper.classList.toggle('bg-blanc', mode === 'blanc');
+    document.getElementById('bg-transparent').classList.toggle('active', mode === 'transparent');
+    document.getElementById('bg-blanc').classList.toggle('active', mode === 'blanc');
+    redrawAll();
+  }
+  function undoStroke() {
+    strokes.pop();
+    redrawAll();
+  }
+  function clearPad() {
+    strokes = [];
+    liveStroke = null;
+    redrawAll();
+    document.getElementById('export-row').style.display = 'none';
+    document.getElementById('confirmed-banner').classList.remove('show');
+  }
+  function newSignature() {
+    clearPad();
+  }
+
+  // ── CONFIRMATION ──
+  function openConfirmModal() {
+    if (strokes.length === 0) return;
+    const dataUrl = canvas.toDataURL('image/png');
+    document.getElementById('modal-preview-img').src = dataUrl;
+    document.getElementById('confirm-modal').classList.add('show');
+    confirmedDataUrl = dataUrl;
+  }
+  function closeConfirmModal() {
+    document.getElementById('confirm-modal').classList.remove('show');
+  }
+  async function confirmSignature() {
+    closeConfirmModal();
+    try {
+      const result = await window.signpad.saveSignature(confirmedDataUrl);
+      if (result && result.success) {
+        document.getElementById('confirmed-banner').classList.add('show');
+        document.getElementById('export-row').style.display = 'flex';
+        showToast('✓ Signature confirmée et enregistrée', 'success');
+        history_.unshift(result.entry);
+        refreshHistoryCount();
+      } else {
+        showToast('Erreur lors de l\'enregistrement', 'error');
+      }
+    } catch (e) {
+      showToast('Erreur lors de l\'enregistrement', 'error');
+    }
+  }
+
+  // ── EXPORT ──
+  async function exportCurrent(format) {
+    if (!confirmedDataUrl) return;
+    const result = await window.signpad.exportSignature(confirmedDataUrl, format);
+    if (result && result.success) {
+      showToast(`✓ Enregistré en ${format.toUpperCase()}`, 'success');
+    }
+  }
+  async function exportHistoryEntry(dataUrl, format) {
+    const result = await window.signpad.exportSignature(dataUrl, format);
+    if (result && result.success) {
+      showToast(`✓ Enregistré en ${format.toUpperCase()}`, 'success');
+    }
+  }
+
+  // ── HISTORIQUE ──
+  async function refreshHistoryCount() {
+    const badge = document.getElementById('history-count');
+    badge.textContent = history_.length;
+    badge.className = 'status-pill' + (history_.length > 0 ? '' : ' waiting');
+  }
+
+  async function renderHistory() {
+    history_ = await window.signpad.getHistory();
+    refreshHistoryCount();
+    const grid = document.getElementById('history-grid');
+    const empty = document.getElementById('history-empty');
+    if (history_.length === 0) {
+      empty.style.display = 'flex';
+      grid.style.display = 'none';
+      return;
+    }
+    empty.style.display = 'none';
+    grid.style.display = 'grid';
+    grid.innerHTML = history_.map((item) => `
+      <div class="history-item">
+        <div class="history-thumb"><img src="${item.dataUrl}" alt="signature"/></div>
+        <div class="history-meta">${item.date}</div>
+        <div class="history-actions">
+          <button class="icon-btn" onclick='exportHistoryEntry(${JSON.stringify(item.dataUrl)}, "png")'>PNG</button>
+          <button class="icon-btn" onclick='exportHistoryEntry(${JSON.stringify(item.dataUrl)}, "pdf")'>PDF</button>
+          <button class="icon-btn" onclick='exportHistoryEntry(${JSON.stringify(item.dataUrl)}, "docx")'>Word</button>
+          <button class="icon-btn danger" onclick="deleteHistoryEntry('${item.id}')" title="Supprimer">
+            <svg width="12" height="12" fill="none" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  async function deleteHistoryEntry(id) {
+    await window.signpad.deleteHistoryItem(id);
+    showToast('Signature supprimée');
+    renderHistory();
+  }
+
+  async function openFolder() {
+    await window.signpad.openHistoriqueFolder();
+  }
+
+  // ── RÉGLAGES ──
+  function onStrictChange(checked) {
+    settings.strictMode = checked;
+    window.signpad.saveSettings(settings);
+  }
+  function onTransparentChange(checked) {
+    settings.backgroundMode = checked ? 'transparent' : 'blanc';
+    window.signpad.saveSettings(settings);
+    // applique au panneau de signature courant s'il est vide
+    if (strokes.length === 0) setBg(settings.backgroundMode);
+  }
+
+  async function loadSettings() {
+    settings = await window.signpad.getSettings();
+    document.getElementById('setting-strict').checked = !!settings.strictMode;
+    document.getElementById('setting-transparent').checked = settings.backgroundMode === 'transparent';
+    setBg(settings.backgroundMode === 'blanc' ? 'blanc' : 'transparent');
+  }
+
+  // ── TOAST ──
+  function showToast(msg, type = '') {
+    const container = document.getElementById('toast-container');
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    toast.innerHTML = `<span>${msg}</span>`;
+    container.appendChild(toast);
+    setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.3s'; setTimeout(() => toast.remove(), 300); }, 3000);
+  }
+
+  // ── INIT ──
+  (async function init() {
+    await loadSettings();
+    resizeCanvas();
+    const version = await window.signpad.getAppVersion();
+    document.getElementById('version-badge').textContent = `SignPad v${version}`;
+    const hist = await window.signpad.getHistory();
+    history_ = hist;
+    refreshHistoryCount();
+    try {
+      const p = await window.signpad.getHistoriquePath();
+      document.getElementById('folder-path-display').textContent = p;
+    } catch (e) {}
+  })();
+</script>
+</body>
+</html>
